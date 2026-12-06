@@ -69,9 +69,12 @@ export const DailyRoutines: React.FC = () => {
   const [rescheduledTimeInput, setRescheduledTimeInput] = useState('');
   const [rescheduleNotes, setRescheduleNotes] = useState('');
 
-  // Edit Original Recurring Routine Modal (Applies to all subsequent routines)
+  // Unified Edit Routine Modal (Single Day Only vs Entire Recurring Routine)
   const [editingRecurringRoutine, setEditingRecurringRoutine] = useState<Routine | null>(null);
   const [editDays, setEditDays] = useState<number[]>([]);
+  const [editModalTab, setEditModalTab] = useState<'single_day' | 'recurring'>('single_day');
+  const [singleDayTime, setSingleDayTime] = useState('');
+  const [singleDayNotes, setSingleDayNotes] = useState('');
 
   // Date Navigation Helpers
   const handlePrevDay = () => {
@@ -131,9 +134,25 @@ export const DailyRoutines: React.FC = () => {
     setReschedulingRoutine(null);
   };
 
-  const openEditRecurringModal = (routine: Routine) => {
+  const openEditRecurringModal = (routine: Routine, initialTab: 'single_day' | 'recurring' = 'single_day') => {
+    const dayState = getRoutineForDate(routine, selectedDate);
     setEditingRecurringRoutine(routine);
     setEditDays(routine.daysOfWeek);
+    setSingleDayTime(dayState.effectiveTime);
+    setSingleDayNotes(dayState.log?.notes || '');
+    setEditModalTab(initialTab);
+  };
+
+  const handleSaveSingleDayFromEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRecurringRoutine || !singleDayTime) return;
+    rescheduleRoutineForDate(
+      editingRecurringRoutine.id,
+      selectedDate,
+      singleDayTime,
+      singleDayNotes
+    );
+    setEditingRecurringRoutine(null);
   };
 
   const handleSaveRecurringEdit = (e: React.FormEvent) => {
@@ -563,21 +582,148 @@ export const DailyRoutines: React.FC = () => {
         </div>
       )}
 
-      {/* ---------------- EDIT RECURRING ROUTINE MODAL (SUBSEQUENT ROUTINES) ---------------- */}
+      {/* ---------------- UNIFIED EDIT ROUTINE MODAL (SINGLE DAY OR RECURRING) ---------------- */}
       {editingRecurringRoutine && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Edit Recurring Routine (Subsequent Schedule)
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Updates the original recurring time, active days, and details for all future instances.
-              </p>
+            <div className="border-b border-slate-100 dark:border-slate-800 pb-3 space-y-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Edit "{editingRecurringRoutine.title}"
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Choose whether to adjust only {formatReadableDate(selectedDate)} or the entire recurring routine.
+                </p>
+              </div>
+
+              {/* 2-Tab Switcher: This Day Only vs Entire Recurring Routine */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setEditModalTab('single_day')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    editModalTab === 'single_day'
+                      ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  This Day Only ({formatReadableDate(selectedDate)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditModalTab('recurring')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    editModalTab === 'recurring'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  All Recurring Days
+                </button>
+              </div>
             </div>
 
-            <form onSubmit={handleSaveRecurringEdit} className="space-y-4">
+            {editModalTab === 'single_day' ? (() => {
+              const dayState = getRoutineForDate(editingRecurringRoutine, selectedDate);
+              return (
+                <form onSubmit={handleSaveSingleDayFromEdit} className="space-y-4">
+                  <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                    <div className="font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-amber-600" />
+                      Single-Day Edit Guarantee
+                    </div>
+                    <p className="text-[11px] leading-relaxed">
+                      Changes here apply <strong>only to {formatReadableDate(selectedDate)}</strong>. All other days keep the default time ({formatTime12h(editingRecurringRoutine.defaultTime)}).
+                    </p>
+                  </div>
+
+                  {/* Quick Completion Status Toggle for this day */}
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Status for {formatReadableDate(selectedDate)}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {dayState.isCompleted ? 'Marked as completed' : 'Currently pending'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleRoutineForDate(editingRecurringRoutine.id, selectedDate)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                        dayState.isCompleted
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }`}
+                    >
+                      {dayState.isCompleted ? 'Completed ✓ (Undo)' : 'Mark Done'}
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Time for {formatReadableDate(selectedDate)} *
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={singleDayTime}
+                      onChange={e => setSingleDayTime(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Note for this day (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={singleDayNotes}
+                      onChange={e => setSingleDayNotes(e.target.value)}
+                      placeholder="e.g. Moved due to morning call"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    {dayState.isRescheduled ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetRoutineOverrideForDate(editingRecurringRoutine.id, selectedDate);
+                          setEditingRecurringRoutine(null);
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-1 transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset to {formatTime12h(editingRecurringRoutine.defaultTime)}</span>
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    <div className="flex items-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingRecurringRoutine(null)}
+                        className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-md transition"
+                      >
+                        Save This Day Only
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              );
+            })() : (
+              <form onSubmit={handleSaveRecurringEdit} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Routine Title *</label>
                 <input
@@ -687,23 +833,40 @@ export const DailyRoutines: React.FC = () => {
                 </select>
               </div>
 
-              <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setEditingRecurringRoutine(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  onClick={() => {
+                    if (confirm(`Delete recurring routine "${editingRecurringRoutine.title}" permanently?`)) {
+                      deleteRoutine(editingRecurringRoutine.id);
+                      setEditingRecurringRoutine(null);
+                    }
+                  }}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1 transition"
                 >
-                  Cancel
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Routine</span>
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition"
-                >
-                  Save Recurring Changes
-                </button>
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingRecurringRoutine(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition"
+                  >
+                    Save Recurring Changes
+                  </button>
+                </div>
               </div>
 
             </form>
+            )}
 
           </div>
         </div>
