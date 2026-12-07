@@ -6,7 +6,8 @@ import {
   GripVertical,
   RotateCcw,
   Check,
-  Flame
+  Flame,
+  Trash2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Routine } from '../types';
@@ -18,6 +19,7 @@ import {
 
 interface RoutineTimelineProps {
   onOpenEditRoutine: (routine: Routine) => void;
+  onQuickAddAtTime?: (time: string) => void;
 }
 
 const START_HOUR = 5;  // 05:00 AM
@@ -130,7 +132,10 @@ function layoutTeamsEvents(
   return result;
 }
 
-export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRoutine }) => {
+export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({
+  onOpenEditRoutine,
+  onQuickAddAtTime
+}) => {
   const {
     userRoutines,
     selectedDate,
@@ -138,6 +143,7 @@ export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRout
     toggleRoutineForDate,
     rescheduleRoutineForDate,
     resetRoutineOverrideForDate,
+    deleteRoutine,
     routineStreaks
   } = useApp();
 
@@ -354,13 +360,17 @@ export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRout
                 return (
                   <div
                     key={slot.time}
+                    onClick={() => onQuickAddAtTime?.(slot.time)}
                     onDragOver={e => handleDragOver(e, slot.time)}
                     onDragLeave={() => {
                       if (dragOverSlot === slot.time) setDragOverSlot(null);
                     }}
                     onDrop={e => handleDrop(e, slot.time)}
                     style={{ top: `${topPx}px`, height: `${slotHeight}px` }}
+                    title={onQuickAddAtTime ? `Click to add routine or event at ${formatTime12h(slot.time)}` : undefined}
                     className={`absolute left-0 right-0 transition-colors ${
+                      onQuickAddAtTime ? 'cursor-pointer hover:bg-emerald-500/5' : ''
+                    } ${
                       slot.isHour
                         ? 'border-t border-slate-200 dark:border-slate-800'
                         : slot.isHalfHour
@@ -419,6 +429,8 @@ export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRout
                         ? 'bg-emerald-50/95 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-800 border-l-emerald-500'
                         : isRescheduled
                         ? 'bg-amber-50/95 dark:bg-amber-950/80 border-amber-200 dark:border-amber-800 border-l-amber-500'
+                        : routine.oneTimeDate
+                        ? 'bg-violet-50/95 dark:bg-violet-950/60 border-violet-200 dark:border-violet-800 border-l-violet-500'
                         : 'bg-sky-50/90 dark:bg-slate-800/95 border-sky-200 dark:border-slate-700 border-l-emerald-500'
                     }`}
                   >
@@ -453,7 +465,13 @@ export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRout
                           {routine.title}
                         </span>
 
-                        {!isCompact && (
+                        {routine.oneTimeDate && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 uppercase flex-shrink-0">
+                            Event
+                          </span>
+                        )}
+
+                        {!isCompact && !routine.oneTimeDate && (
                           <span className="hidden md:inline-block text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 uppercase flex-shrink-0">
                             {routine.category}
                           </span>
@@ -491,6 +509,19 @@ export const RoutineTimeline: React.FC<RoutineTimelineProps> = ({ onOpenEditRout
                           title="Edit this day or recurring routine"
                         >
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            if (confirm(`Delete "${routine.title}" permanently?`)) {
+                              deleteRoutine(routine.id);
+                            }
+                          }}
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                          title="Delete routine / event"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>

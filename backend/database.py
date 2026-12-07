@@ -61,6 +61,7 @@ def init_db():
             description TEXT,
             category TEXT NOT NULL,
             days_of_week TEXT NOT NULL,
+            one_time_date TEXT,
             default_time TEXT NOT NULL,
             target_duration_minutes INTEGER DEFAULT 30,
             color TEXT DEFAULT 'emerald',
@@ -100,6 +101,17 @@ def init_db():
     for stmt in statements:
         cursor.execute(stmt)
     conn.commit()
+
+    # Safe schema migration for existing DBs: ensure routines.one_time_date exists
+    if IS_POSTGRES:
+        cursor.execute("ALTER TABLE routines ADD COLUMN IF NOT EXISTS one_time_date TEXT")
+        conn.commit()
+    else:
+        cursor.execute("PRAGMA table_info(routines)")
+        cols = [r["name"] for r in cursor.fetchall()]
+        if "one_time_date" not in cols:
+            cursor.execute("ALTER TABLE routines ADD COLUMN one_time_date TEXT")
+            conn.commit()
 
     cursor.execute("SELECT COUNT(*) AS cnt FROM members")
     row = cursor.fetchone()
@@ -167,11 +179,11 @@ def import_full_data(data: dict, conn=None):
     for r in data.get("routines", []):
         days_str = json.dumps(r.get("daysOfWeek", [0, 1, 2, 3, 4, 5, 6]))
         cursor.execute(
-            f"""INSERT INTO routines (id, user_id, title, description, category, days_of_week, default_time, target_duration_minutes, color, created_at)
-               VALUES ({PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH})""",
+            f"""INSERT INTO routines (id, user_id, title, description, category, days_of_week, one_time_date, default_time, target_duration_minutes, color, created_at)
+               VALUES ({PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH})""",
             (
                 r["id"], r["userId"], r["title"], r.get("description"), r["category"],
-                days_str, r.get("defaultTime", "08:00"), r.get("targetDurationMinutes", 30),
+                days_str, r.get("oneTimeDate"), r.get("defaultTime", "08:00"), r.get("targetDurationMinutes", 30),
                 r.get("color", "emerald"), r["createdAt"],
             ),
         )
@@ -265,6 +277,7 @@ def export_full_data():
             "description": row["description"],
             "category": row["category"],
             "daysOfWeek": days,
+            "oneTimeDate": row["one_time_date"],
             "defaultTime": row["default_time"],
             "targetDurationMinutes": row["target_duration_minutes"],
             "color": row["color"],

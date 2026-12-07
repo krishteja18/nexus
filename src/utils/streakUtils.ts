@@ -33,7 +33,7 @@ export function calculateRoutineStreak(
     // Skip if before creation date
     if (dateStr < createdDate) continue;
 
-    if (isRoutineScheduledForDate(routine.daysOfWeek, dateStr)) {
+    if (isRoutineScheduledForDate(routine.daysOfWeek, dateStr, routine.oneTimeDate)) {
       const log = logMap.get(dateStr);
       const isCompleted = log?.status === 'completed';
       const isRescheduled = Boolean(log?.scheduledTimeOverride);
@@ -108,7 +108,7 @@ export function calculateRoutineStreak(
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const dateStr = formatDateStr(d);
-    const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, dateStr);
+    const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, dateStr, routine.oneTimeDate);
     const log = logMap.get(dateStr);
     const isCompleted = log?.status === 'completed';
     const isRescheduled = Boolean(log?.scheduledTimeOverride);

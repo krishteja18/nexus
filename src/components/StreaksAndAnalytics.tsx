@@ -215,7 +215,7 @@ export const StreaksAndAnalytics: React.FC = () => {
               const routine = userRoutines.find(r => r.id === streak.routineId);
               const weekCells = currentWeekDates.map(day => {
                 const isScheduled = routine
-                  ? isRoutineScheduledForDate(routine.daysOfWeek, day.dateStr)
+                  ? isRoutineScheduledForDate(routine.daysOfWeek, day.dateStr, routine.oneTimeDate)
                   : false;
                 const log = routineLogs.find(
                   l =>
@@ -414,7 +414,7 @@ export const StreaksAndAnalytics: React.FC = () => {
                     </td>
 
                     {currentWeekDates.map(day => {
-                      const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, day.dateStr);
+                      const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, day.dateStr, routine.oneTimeDate);
                       const log = routineLogs.find(
                         l => l.routineId === routine.id && l.date === day.dateStr && l.userId === activeUser?.id
                       );
@@ -523,7 +523,7 @@ export const StreaksAndAnalytics: React.FC = () => {
                 const isFuture = dateStr > todayStr;
 
                 // Compute routines scheduled and done on this date
-                const scheduledRoutines = userRoutines.filter(r => isRoutineScheduledForDate(r.daysOfWeek, dateStr));
+                const scheduledRoutines = userRoutines.filter(r => isRoutineScheduledForDate(r.daysOfWeek, dateStr, r.oneTimeDate));
                 const completedRoutines = scheduledRoutines.filter(r => {
                   const log = routineLogs.find(
                     l => l.routineId === r.id && l.date === dateStr && l.userId === activeUser?.id

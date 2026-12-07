@@ -83,7 +83,14 @@ export function getDaysOverdue(dueDateStr: string, referenceDateStr: string = ge
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const FULL_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export function isRoutineScheduledForDate(daysOfWeek: number[], dateStr: string): boolean {
+export function isRoutineScheduledForDate(
+  daysOfWeek: number[],
+  dateStr: string,
+  oneTimeDate?: string
+): boolean {
+  if (oneTimeDate) {
+    return dateStr === oneTimeDate;
+  }
   if (!daysOfWeek || daysOfWeek.length === 0 || daysOfWeek.length === 7) {
     return true; // daily
   }

@@ -36,6 +36,7 @@ export interface Routine {
    * If empty or contains [0,1,2,3,4,5,6], it means daily.
    */
   daysOfWeek: number[];
+  oneTimeDate?: string; // YYYY-MM-DD — if set, occurs only once on this specific date
   defaultTime: string; // HH:MM (24h format, e.g. "07:30")
   targetDurationMinutes?: number;
   color?: string;

@@ -51,8 +51,10 @@ export const DailyRoutines: React.FC = () => {
   // View mode: 'timeline' | 'list'
   const [viewMode, setViewMode] = useState<'timeline' | 'list'>('timeline');
 
-  // Add routine modal
+  // Add routine / one-time event modal
   const [isAdding, setIsAdding] = useState(false);
+  const [newScheduleType, setNewScheduleType] = useState<'recurring' | 'one_time'>('recurring');
+  const [newOneTimeDate, setNewOneTimeDate] = useState(selectedDate);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newCategory, setNewCategory] = useState<RoutineCategory>('health');
@@ -93,6 +95,13 @@ export const DailyRoutines: React.FC = () => {
     setSelectedDate(todayStr);
   };
 
+  const handleQuickAddAtTime = (time: string) => {
+    setNewTime(time);
+    setNewOneTimeDate(selectedDate);
+    setNewScheduleType('one_time');
+    setIsAdding(true);
+  };
+
   const handleAddRoutine = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
@@ -102,6 +111,7 @@ export const DailyRoutines: React.FC = () => {
       description: newDescription,
       category: newCategory,
       daysOfWeek: newDays.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : newDays,
+      oneTimeDate: newScheduleType === 'one_time' ? (newOneTimeDate || selectedDate) : undefined,
       defaultTime: newTime,
       targetDurationMinutes: Number(newDuration)
     });
@@ -239,11 +249,14 @@ export const DailyRoutines: React.FC = () => {
           </div>
 
           <button
-            onClick={() => setIsAdding(true)}
+            onClick={() => {
+              setNewOneTimeDate(selectedDate);
+              setIsAdding(true);
+            }}
             className="inline-flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-md shadow-emerald-600/20 transition active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            <span>New Routine</span>
+            <span>New Routine / Event</span>
           </button>
         </div>
       </div>
@@ -321,7 +334,10 @@ export const DailyRoutines: React.FC = () => {
 
       {/* Main View: Timeline (Drag & Drop) or Card List */}
       {viewMode === 'timeline' ? (
-        <RoutineTimeline onOpenEditRoutine={openEditRecurringModal} />
+        <RoutineTimeline
+          onOpenEditRoutine={openEditRecurringModal}
+          onQuickAddAtTime={handleQuickAddAtTime}
+        />
       ) : (
         <div className="space-y-3">
         {routinesForSelectedDate.length === 0 ? (
@@ -688,21 +704,35 @@ export const DailyRoutines: React.FC = () => {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    {dayState.isRescheduled ? (
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
-                          resetRoutineOverrideForDate(editingRecurringRoutine.id, selectedDate);
-                          setEditingRecurringRoutine(null);
+                          if (confirm(`Delete "${editingRecurringRoutine.title}" permanently?`)) {
+                            deleteRoutine(editingRecurringRoutine.id);
+                            setEditingRecurringRoutine(null);
+                          }
                         }}
-                        className="px-3 py-2 rounded-xl text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-1 transition"
+                        className="px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1 transition"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset to {formatTime12h(editingRecurringRoutine.defaultTime)}</span>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
                       </button>
-                    ) : (
-                      <span />
-                    )}
+
+                      {dayState.isRescheduled && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetRoutineOverrideForDate(editingRecurringRoutine.id, selectedDate);
+                            setEditingRecurringRoutine(null);
+                          }}
+                          className="px-2.5 py-2 rounded-xl text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-1 transition"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
 
                     <div className="flex items-center space-x-2">
                       <button
@@ -872,29 +902,64 @@ export const DailyRoutines: React.FC = () => {
         </div>
       )}
 
-      {/* ---------------- NEW ROUTINE MODAL ---------------- */}
+      {/* ---------------- NEW ROUTINE / ONE-TIME EVENT MODAL ---------------- */}
       {isAdding && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Create New Daily Routine
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Set active days (daily or select days) and default scheduled time.
-              </p>
+            <div className="border-b border-slate-100 dark:border-slate-800 pb-3 space-y-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {newScheduleType === 'one_time' ? 'Add One-Time Event' : 'Create New Daily Routine'}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {newScheduleType === 'one_time'
+                    ? 'Schedule a one-time event on a specific day and time.'
+                    : 'Set active days (daily or select days) and default scheduled time.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setNewScheduleType('recurring')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    newScheduleType === 'recurring'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Recurring Routine
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewScheduleType('one_time')}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    newScheduleType === 'one_time'
+                      ? 'bg-white dark:bg-slate-900 text-violet-700 dark:text-violet-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  One-Time Event
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleAddRoutine} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Routine Title *</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {newScheduleType === 'one_time' ? 'Event Title *' : 'Routine Title *'}
+                </label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
-                  placeholder="e.g. Morning 5km Run, Daily Standup, Deep Reading"
+                  placeholder={
+                    newScheduleType === 'one_time'
+                      ? 'e.g. Dentist Appointment, Team Lunch, Flight Check-in'
+                      : 'e.g. Morning 5km Run, Daily Standup, Deep Reading'
+                  }
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -905,12 +970,26 @@ export const DailyRoutines: React.FC = () => {
                   rows={2}
                   value={newDescription}
                   onChange={e => setNewDescription(e.target.value)}
-                  placeholder="What does success look like for this routine?"
+                  placeholder="Optional notes or details..."
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
-              {/* Active Days Selection */}
+              {newScheduleType === 'one_time' ? (
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Event Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={newOneTimeDate}
+                    onChange={e => setNewOneTimeDate(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-violet-500"
+                  />
+                </div>
+              ) : (
+              /* Active Days Selection */
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -955,6 +1034,7 @@ export const DailyRoutines: React.FC = () => {
                   })}
                 </div>
               </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">

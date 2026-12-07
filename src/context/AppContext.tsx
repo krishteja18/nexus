@@ -76,6 +76,7 @@ interface AppContextType {
     description?: string;
     category: RoutineCategory;
     daysOfWeek: number[];
+    oneTimeDate?: string;
     defaultTime: string;
     targetDurationMinutes?: number;
     color?: string;
@@ -419,6 +420,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     description?: string;
     category: RoutineCategory;
     daysOfWeek: number[];
+    oneTimeDate?: string;
     defaultTime: string;
     targetDurationMinutes?: number;
     color?: string;
@@ -429,7 +431,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       title: routineData.title.trim(),
       description: routineData.description?.trim(),
       category: routineData.category,
-      daysOfWeek: routineData.daysOfWeek.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : routineData.daysOfWeek,
+      daysOfWeek: routineData.oneTimeDate
+        ? []
+        : routineData.daysOfWeek.length === 0
+        ? [0, 1, 2, 3, 4, 5, 6]
+        : routineData.daysOfWeek,
+      oneTimeDate: routineData.oneTimeDate || undefined,
       defaultTime: routineData.defaultTime || '08:00',
       targetDurationMinutes: routineData.targetDurationMinutes || 30,
       color: routineData.color || 'emerald',
@@ -466,7 +473,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
    * Returns whether it is scheduled, completed, has a day-specific reschedule override, etc.
    */
   const getRoutineForDate = (routine: Routine, date: string) => {
-    const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, date);
+    const isScheduled = isRoutineScheduledForDate(routine.daysOfWeek, date, routine.oneTimeDate);
     const log = data.routineLogs.find(
       (l: RoutineLog) => l.routineId === routine.id && l.date === date && l.userId === activeUserId
     );
@@ -718,7 +725,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const pendingTodosToday = userTodos.filter(t => !t.completed && t.dueDate === todayStr);
 
     // Routines scheduled for today
-    const scheduledRoutines = userRoutines.filter(r => isRoutineScheduledForDate(r.daysOfWeek, todayStr));
+    const scheduledRoutines = userRoutines.filter(r => isRoutineScheduledForDate(r.daysOfWeek, todayStr, r.oneTimeDate));
 
     const completedRoutinesToday: { routine: Routine; log?: RoutineLog; time: string }[] = [];
     const pendingRoutinesToday: { routine: Routine; log?: RoutineLog; time: string }[] = [];
@@ -778,7 +785,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         // Skip if date is prior to routine creation
         if (routine.createdAt && dateStr < routine.createdAt.slice(0, 10)) return;
 
-        if (isRoutineScheduledForDate(routine.daysOfWeek, dateStr)) {
+        if (isRoutineScheduledForDate(routine.daysOfWeek, dateStr, routine.oneTimeDate)) {
           const log = data.routineLogs.find(
             (l: RoutineLog) => l.routineId === routine.id && l.date === dateStr && l.userId === activeUserId
           );
@@ -796,9 +803,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return list;
   }, [userRoutines, data.routineLogs, todayStr, activeUserId]);
 
-  // 4. Streaks and habit analytics for each routine
+  // 4. Streaks and habit analytics for each recurring routine
   const routineStreaks = useMemo<RoutineStreakStats[]>(() => {
-    return userRoutines.map(r => calculateRoutineStreak(r, data.routineLogs, todayStr, 14));
+    return userRoutines
+      .filter(r => !r.oneTimeDate)
+      .map(r => calculateRoutineStreak(r, data.routineLogs, todayStr, 14));
   }, [userRoutines, data.routineLogs, todayStr]);
 
   // ---------------- BACKUP & RESTORE ----------------
