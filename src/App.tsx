@@ -16,7 +16,7 @@ const MainLayout: React.FC = () => {
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen overflow-x-hidden pb-20 md:pb-0 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors selection:bg-emerald-500 selection:text-white">
       {/* Top Navbar */}
       <Navbar onOpenNewMemberModal={() => setIsAddMemberOpen(true)} />
 
