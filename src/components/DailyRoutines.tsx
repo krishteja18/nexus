@@ -197,11 +197,19 @@ export const DailyRoutines: React.FC = () => {
     setList([1, 2, 3, 4, 5]);
   };
 
-  // Selected date's routines
-  const routinesForSelectedDate = userRoutines.filter(routine => {
-    const { isScheduled } = getRoutineForDate(routine, selectedDate);
-    return isScheduled;
-  });
+  // Selected date's routines sorted chronologically (morning -> night), then alphabetically
+  const routinesForSelectedDate = userRoutines
+    .filter(routine => {
+      const { isScheduled } = getRoutineForDate(routine, selectedDate);
+      return isScheduled;
+    })
+    .sort((a, b) => {
+      const timeA = getRoutineForDate(a, selectedDate).effectiveTime || '00:00';
+      const timeB = getRoutineForDate(b, selectedDate).effectiveTime || '00:00';
+      const timeDiff = timeA.localeCompare(timeB);
+      if (timeDiff !== 0) return timeDiff;
+      return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+    });
 
   const completedCount = routinesForSelectedDate.filter(r => getRoutineForDate(r, selectedDate).isCompleted).length;
   const totalScheduled = routinesForSelectedDate.length;
